@@ -1,0 +1,280 @@
+---
+import { Image } from 'astro:assets';
+import Layout from '../layouts/Layout.astro';
+import logo from '../assets/brand/logo.png';
+import referencia from '../assets/referencias/655956140_17869487583584848_8800825488401892913_n.jpg';
+import { productos } from '../data/productos';
+
+const categories = ['Todos', 'Amigurumis', 'Personajes', 'Llaveros', 'Detalles'];
+const whatsappBase = 'https://wa.me/573223175758';
+const heroMessage = `${whatsappBase}?text=Hola%20HiloBloom_Co!%20Me%20encantaria%20cotizar%20un%20tejido%20personalizado`;
+---
+
+<Layout>
+	<header class="sticky top-0 z-40 border-b border-berry/10 bg-cream/85 backdrop-blur-xl">
+		<nav class="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8" aria-label="Navegación principal">
+			<a href="#inicio" class="flex items-center gap-3" aria-label="Ir al inicio">
+				<Image src={logo} alt="Logo de HiloBloom_Co" width={56} height={56} class="h-11 w-11 object-contain" />
+				<span class="hidden text-lg font-extrabold tracking-tight text-berry sm:inline">HiloBloom_Co</span>
+			</a>
+			<div class="hidden items-center gap-7 md:flex">
+				<a class="nav-link" href="#catalogo">Catálogo</a>
+				<a class="nav-link" href="#personalizados">Personalizados</a>
+				<a class="nav-link" href="#clientes">Clientes</a>
+				<a class="nav-link" href="#preguntas">Preguntas</a>
+			</div>
+			<a href={heroMessage} target="_blank" rel="noopener noreferrer" class="whatsapp-pill">
+				<svg viewBox="0 0 24 24" aria-hidden="true" class="h-5 w-5 fill-current"><path d="M12.04 2a9.91 9.91 0 0 0-8.52 15.02L2 22l5.12-1.48A9.94 9.94 0 1 0 12.04 2Zm0 18.15a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.04.88.82-2.96-.2-.31A8.14 8.14 0 1 1 12.04 20.15Zm4.47-6.1c-.24-.12-1.44-.71-1.67-.79-.22-.08-.39-.12-.55.12-.16.24-.63.79-.77.95-.14.16-.29.18-.53.06-.24-.12-1-.37-1.91-1.18-.71-.63-1.18-1.41-1.32-1.65-.14-.24-.01-.37.11-.49.11-.11.24-.29.36-.43.12-.14.16-.24.24-.41.08-.16.04-.31-.02-.43-.06-.12-.55-1.33-.75-1.82-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.43.06-.65.31-.22.24-.85.83-.85 2.03 0 1.19.87 2.35 1 2.51.12.16 1.71 2.61 4.14 3.66.58.25 1.03.4 1.38.51.58.18 1.11.16 1.53.1.47-.07 1.44-.59 1.64-1.16.2-.57.2-1.06.14-1.16-.06-.1-.22-.16-.46-.28Z"/></svg>
+				<span class="hidden sm:inline">Cotizar por WhatsApp</span>
+				<span class="sm:hidden">Cotizar</span>
+			</a>
+		</nav>
+	</header>
+
+	<main>
+		<section id="inicio" class="relative overflow-hidden">
+			<div class="absolute -left-24 top-20 h-64 w-64 rounded-full bg-blush/70 blur-3xl"></div>
+			<div class="absolute -right-24 bottom-10 h-72 w-72 rounded-full bg-mauve/30 blur-3xl"></div>
+			<div class="mx-auto grid min-h-[620px] max-w-7xl items-center gap-10 px-5 py-14 sm:px-6 md:min-h-[680px] lg:grid-cols-[1.02fr_.98fr] lg:px-8">
+				<div class="relative z-10 max-w-2xl text-center lg:text-left">
+					<div class="mb-5 inline-flex items-center gap-2 rounded-full border border-dashed border-berry/40 bg-white/70 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.12em] text-berry shadow-sm">
+						<span class="h-2 w-2 rounded-full bg-berry"></span>
+						Hecho a mano en Ocaña, N.S.
+					</div>
+					<h1 class="font-display text-[clamp(3.1rem,8vw,5.8rem)] leading-[0.98] tracking-[-0.035em] text-berry">Donde cada hilo <span class="relative whitespace-nowrap italic">florece con amor <svg class="absolute -bottom-2 left-0 h-3 w-full text-mauve" viewBox="0 0 300 12" fill="none" aria-hidden="true"><path d="M3 8C65 2 126 11 297 4" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></span></h1>
+					<p class="mx-auto mt-7 max-w-xl text-base leading-7 text-ink/75 sm:text-lg lg:mx-0">Creamos amigurumis personalizados, llaveros y regalos únicos tejidos punto a punto con calma, cariño y color.</p>
+					<div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
+						<a href={heroMessage} target="_blank" rel="noopener noreferrer" class="button-primary">
+							Pedir mi tejido por WhatsApp
+							<svg viewBox="0 0 24 24" class="h-5 w-5 fill-current" aria-hidden="true"><path d="M12.04 2a9.91 9.91 0 0 0-8.52 15.02L2 22l5.12-1.48A9.94 9.94 0 1 0 12.04 2Z"/></svg>
+						</a>
+						<a href="#catalogo" class="button-secondary">Ver trabajos hechos</a>
+					</div>
+					<p class="mt-5 text-sm font-bold text-wood">Envios a toda Colombia</p>
+				</div>
+
+				<div class="relative mx-auto grid w-full max-w-[520px] place-items-center lg:mx-0 lg:ml-auto">
+					<Image src={logo} alt="Ratoncito de HiloBloom_Co tejiendo" widths={[360, 520, 720]} sizes="(max-width: 1024px) 90vw, 520px" class="h-auto w-full max-w-[500px] object-contain drop-shadow-[0_30px_50px_rgba(181,56,90,.14)]" />
+					<div class="absolute -right-2 top-12 grid h-14 w-14 place-items-center rounded-full border-2 border-dashed border-berry bg-white text-2xl text-berry shadow-md sm:right-1">♡</div>
+					<div class="absolute -left-3 bottom-24 h-12 w-12 rotate-[-12deg] rounded-xl border-2 border-dashed border-mauve bg-white/90 shadow-md"></div>
+				</div>
+			</div>
+		</section>
+
+		<section id="catalogo" class="border-y border-berry/10 bg-white/50 py-20 sm:py-24">
+			<div class="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+				<div class="mx-auto max-w-2xl text-center">
+					<p class="eyebrow">Galería con mucho cariño</p>
+					<h2 class="section-title">Nuestros Tejidos</h2>
+					<p class="mt-4 text-ink/70">Cada pieza tiene una historia propia y detalles que la hacen irrepetible.</p>
+				</div>
+
+				<div class="mt-9 flex gap-2 overflow-x-auto pb-3 sm:flex-wrap sm:justify-center" role="tablist" aria-label="Filtrar trabajos">
+					{categories.map((category, index) => (
+						<button type="button" role="tab" aria-selected={index === 0 ? 'true' : 'false'} data-filter={category} class="filter-button" aria-pressed={index === 0 ? 'true' : 'false'}>{category}</button>
+					))}
+				</div>
+
+				<div id="catalog-grid" class="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+					{productos.map((producto) => {
+						const message = encodeURIComponent(`Hola HiloBloom_Co! Me encantaria cotizar: ${producto.nombre}`);
+						return (
+							<article class="product-card" data-category={producto.categoria}>
+								<button type="button" class="product-image group" data-modal-trigger aria-label={`Ver ampliado ${producto.nombre}`}>
+									<Image src={producto.imagen} alt={producto.nombre} width={640} height={640} loading="lazy" sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 25vw" class="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.025]" />
+									<span class="absolute inset-0 grid place-items-center bg-ink/0 text-white opacity-0 transition-opacity duration-200 group-hover:bg-ink/15 group-hover:opacity-100">
+										<span class="rounded-full bg-white/95 px-4 py-2 text-sm font-extrabold text-berry shadow-lg">Ver detalle</span>
+									</span>
+								</button>
+								<div class="p-5">
+									<p class="mb-2 text-xs font-extrabold uppercase tracking-[0.13em] text-berry/70">{producto.categoria}</p>
+									<h3 class="font-display text-xl text-ink">{producto.nombre}</h3>
+									<p class="mt-2 min-h-12 text-sm leading-6 text-ink/65">{producto.descripcion}</p>
+									<a href={`${whatsappBase}?text=${message}`} target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex w-full items-center justify-center rounded-full border border-dashed border-berry/50 px-4 py-3 text-sm font-extrabold text-berry transition-colors duration-200 hover:border-berry hover:bg-berry hover:text-white">Quiero uno asi</a>
+								</div>
+							</article>
+						);
+					})}
+				</div>
+			</div>
+		</section>
+
+		<section id="personalizados" class="relative overflow-hidden bg-blush/70 py-20 sm:py-24">
+			<div class="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+				<div class="text-center">
+					<p class="eyebrow">Tu idea hecha realidad</p>
+					<h2 class="section-title">Como hacer tu pedido personalizado</h2>
+				</div>
+				<div class="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+					{[
+						['01', 'Comparte tu idea', 'Envianos por WhatsApp tu foto de referencia, personaje o idea especial.'],
+						['02', 'Definimos los detalles', 'Elegimos juntos tamaño, colores, accesorios y tiempo de elaboracion.'],
+						['03', 'Lo tejemos con calma', 'Tu pieza cobra vida punto a punto, con dedicacion y mucho carino.'],
+						['04', 'Llega a tus manos', 'Recogelo en Ocaña o lo enviamos seguro a cualquier ciudad de Colombia.'],
+					].map(([number, title, text]) => (
+						<article class="relative rounded-3xl border border-dashed border-berry/35 bg-cream/90 p-6 shadow-[0_14px_40px_rgba(62,50,50,.06)]">
+							<span class="grid h-12 w-12 place-items-center rounded-full bg-berry text-sm font-black text-white shadow-[0_8px_20px_rgba(181,56,90,.22)]">{number}</span>
+							<h3 class="mt-5 font-display text-xl text-berry">{title}</h3>
+							<p class="mt-3 text-sm leading-6 text-ink/70">{text}</p>
+						</article>
+					))}
+				</div>
+			</div>
+		</section>
+
+		<section id="clientes" class="py-20 sm:py-24">
+			<div class="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+				<div class="grid items-end gap-6 md:grid-cols-[1fr_.8fr]">
+					<div>
+						<p class="eyebrow">Historias reales</p>
+						<h2 class="section-title">Mensajitos que alegran el corazon</h2>
+					</div>
+					<p class="max-w-lg text-ink/65 md:justify-self-end">Detras de cada pedido hay una persona, una emocion y una historia que nos encanta tejer.</p>
+				</div>
+				<div class="mt-10 grid gap-5 md:grid-cols-[1.15fr_.85fr]">
+					<figure class="overflow-hidden rounded-[2rem] border-4 border-white bg-white shadow-[0_20px_50px_rgba(62,50,50,.10)]">
+						<Image src={referencia} alt="Amigurumis entregados junto a mensajes reales de una clienta" width={720} height={1280} loading="lazy" sizes="(max-width: 768px) 92vw, 55vw" class="max-h-[620px] w-full object-cover object-center" />
+					</figure>
+					<div class="grid gap-5">
+						<blockquote class="rounded-3xl border border-dashed border-berry/35 bg-blush/65 p-7">
+							<div class="text-berry" aria-label="5 estrellas">★★★★★</div>
+							<p class="mt-4 font-display text-xl leading-8 text-ink">“Quedaron preciosos; se nota el trabajo hecho con mucho cuidado y el detalle hace toda la diferencia.”</p>
+							<footer class="mt-5 text-sm font-extrabold text-berry">Cliente verificada — pareja personalizada</footer>
+						</blockquote>
+						<blockquote class="rounded-3xl border border-dashed border-mauve bg-white p-7 shadow-sm">
+							<div class="text-berry" aria-label="5 estrellas">★★★★★</div>
+							<p class="mt-4 font-display text-xl leading-8 text-ink">“Me encantó que pudiera personalizarlo exactamente como lo había imaginado. Super recomendado.”</p>
+							<footer class="mt-5 text-sm font-extrabold text-berry">Pedido entregado con cariño</footer>
+						</blockquote>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section id="preguntas" class="border-t border-berry/10 bg-cream py-20 sm:py-24">
+			<div class="mx-auto grid max-w-6xl gap-10 px-5 sm:px-6 md:grid-cols-[.75fr_1.25fr] lg:px-8">
+				<div>
+					<p class="eyebrow">Antes de cotizar</p>
+					<h2 class="section-title">Preguntas frecuentes</h2>
+					<p class="mt-4 text-ink/65">Si tienes otra duda, escribenos directamente por WhatsApp.</p>
+				</div>
+				<div class="space-y-3">
+					<details class="faq-item" open>
+						<summary>Cuanto tiempo anticipado necesito para un pedido personalizado?</summary>
+						<p>El tiempo depende del tamaño y complejidad de la pieza. Normalmente recomendamos consultar con anticipación por WhatsApp para acordar una fecha y cuidar cada detalle.</p>
+					</details>
+					<details class="faq-item">
+						<summary>Que materiales utilizan?</summary>
+						<p>Trabajamos con hilos suaves y rellenos livianos seleccionados para cuidar la textura y el acabado. Si tienes una sensibilidad especifica, cuentanosla antes de confirmar el pedido.</p>
+					</details>
+					<details class="faq-item">
+						<summary>Como debo cuidar mi amigurumi?</summary>
+						<p>Recomendamos limpieza localizada con un paño humedo y jabón neutro. Déjalo secar al aire, lejos del sol directo, y evita lavadoras o secadoras.</p>
+					</details>
+					<details class="faq-item">
+						<summary>Realizan envios a toda Colombia?</summary>
+						<p>Si. Podemos coordinar el envío seguro a cualquier ciudad de Colombia y entregas locales en Ocaña, Norte de Santander.</p>
+					</details>
+				</div>
+			</div>
+		</section>
+	</main>
+
+	<footer class="bg-blush py-12">
+		<div class="mx-auto grid max-w-7xl gap-8 px-5 sm:px-6 md:grid-cols-[1fr_auto] md:items-center lg:px-8">
+			<div class="flex items-center gap-4">
+				<Image src={logo} alt="HiloBloom_Co" width={72} height={72} loading="lazy" class="h-16 w-16 object-contain" />
+				<div><p class="font-display text-2xl text-berry">HiloBloom_Co</p><p class="mt-1 text-sm text-ink/65">Ocaña, Norte de Santander · Envios nacionales</p></div>
+			</div>
+			<div class="flex flex-wrap gap-3">
+				<a class="social-link" href="https://www.instagram.com/hilobloom_co" target="_blank" rel="noopener noreferrer">Instagram</a>
+				<a class="social-link" href="https://www.tiktok.com/@hilobloom_co" target="_blank" rel="noopener noreferrer">TikTok</a>
+				<a class="social-link" href={whatsappBase} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+			</div>
+		</div>
+		<div class="mx-auto mt-8 max-w-7xl border-t border-dashed border-berry/25 px-5 pt-6 text-center text-sm text-ink/60 sm:px-6 lg:px-8">Crochet hecho con calma, cariño y color · Creado por @_daniella_as</div>
+	</footer>
+
+	<a href={`${whatsappBase}?text=Hola%20HiloBloom_Co!%20Me%20gustaria%20hacer%20una%20consulta`} target="_blank" rel="noopener noreferrer" class="floating-whatsapp" aria-label="Escribir por WhatsApp">
+		<svg viewBox="0 0 24 24" aria-hidden="true" class="h-7 w-7 fill-white"><path d="M12.04 2a9.91 9.91 0 0 0-8.52 15.02L2 22l5.12-1.48A9.94 9.94 0 1 0 12.04 2Zm0 18.15a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.04.88.82-2.96-.2-.31A8.14 8.14 0 1 1 12.04 20.15Zm4.47-6.1c-.24-.12-1.44-.71-1.67-.79-.22-.08-.39-.12-.55.12-.16.24-.63.79-.77.95-.14.16-.29.18-.53.06-.24-.12-1-.37-1.91-1.18-.71-.63-1.18-1.41-1.32-1.65-.14-.24-.01-.37.11-.49.11-.11.24-.29.36-.43.12-.14.16-.24.24-.41.08-.16.04-.31-.02-.43-.06-.12-.55-1.33-.75-1.82-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.43.06-.65.31-.22.24-.85.83-.85 2.03 0 1.19.87 2.35 1 2.51.12.16 1.71 2.61 4.14 3.66.58.25 1.03.4 1.38.51.58.18 1.11.16 1.53.1.47-.07 1.44-.59 1.64-1.16.2-.57.2-1.06.14-1.16-.06-.1-.22-.16-.46-.28Z"/></svg>
+	</a>
+
+	<dialog id="image-modal" class="modal-shell">
+		<button type="button" class="modal-close" data-modal-close aria-label="Cerrar vista ampliada">×</button>
+		<img id="modal-image" alt="" class="max-h-[82vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl" />
+		<p id="modal-title" class="mt-3 text-center font-display text-xl text-berry"></p>
+	</dialog>
+
+	<script>
+		const filterButtons = document.querySelectorAll<HTMLButtonElement>('[data-filter]');
+		const cards = document.querySelectorAll<HTMLElement>('.product-card');
+		filterButtons.forEach((button) => {
+			button.addEventListener('click', () => {
+				filterButtons.forEach((item) => { item.setAttribute('aria-selected', 'false'); item.setAttribute('aria-pressed', 'false'); });
+				button.setAttribute('aria-selected', 'true');
+				button.setAttribute('aria-pressed', 'true');
+				const filter = button.dataset.filter;
+				cards.forEach((card) => {
+					const visible = filter === 'Todos' || card.dataset.category === filter;
+					card.classList.toggle('hidden', !visible);
+				});
+			});
+		});
+
+		const modal = document.querySelector<HTMLDialogElement>('#image-modal');
+		const modalImage = document.querySelector<HTMLImageElement>('#modal-image');
+		const modalTitle = document.querySelector<HTMLElement>('#modal-title');
+		document.querySelectorAll<HTMLButtonElement>('[data-modal-trigger]').forEach((trigger) => {
+			trigger.addEventListener('click', () => {
+				const image = trigger.querySelector<HTMLImageElement>('img');
+				const title = trigger.closest('article')?.querySelector('h3')?.textContent || 'Tejido HiloBloom_Co';
+				if (image && modal && modalImage && modalTitle) {
+					modalImage.src = image.currentSrc || image.src;
+					modalImage.alt = image.alt;
+					modalTitle.textContent = title;
+					modal.showModal();
+				}
+			});
+		});
+		document.querySelector('[data-modal-close]')?.addEventListener('click', () => modal?.close());
+		modal?.addEventListener('click', (event) => { if (event.target === modal) modal.close(); });
+	</script>
+</Layout>
+
+<style is:global>
+	.nav-link { position: relative; color: #3E3232; font-size: .875rem; font-weight: 800; }
+	.nav-link::after { content: ''; position: absolute; left: 0; right: 100%; bottom: -6px; height: 2px; background: #B5385A; transition: right 200ms cubic-bezier(.23,1,.32,1); }
+	.nav-link:hover::after { right: 0; }
+	.whatsapp-pill { display: inline-flex; align-items: center; gap: .5rem; border-radius: 9999px; background: #B5385A; padding: .75rem 1rem; color: white; font-size: .875rem; font-weight: 900; box-shadow: 0 8px 24px rgba(181,56,90,.16); transition: transform 160ms cubic-bezier(.23,1,.32,1), background 160ms; }
+	.whatsapp-pill:active { transform: scale(.97); }
+	.button-primary, .button-secondary { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 52px; border-radius: 9999px; padding: .9rem 1.35rem; font-weight: 900; transition: transform 160ms cubic-bezier(.23,1,.32,1), background 160ms, color 160ms; }
+	.button-primary { background: #B5385A; color: white; box-shadow: 0 12px 30px rgba(181,56,90,.18); }
+	.button-secondary { border: 1.5px dashed rgba(181,56,90,.55); background: rgba(255,255,255,.72); color: #B5385A; }
+	.button-primary:active, .button-secondary:active { transform: scale(.97); }
+	.eyebrow { margin-bottom: .65rem; color: #B5385A; font-size: .75rem; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
+	.section-title { font-family: "Playfair Display", Georgia, serif; color: #3E3232; font-size: clamp(2.25rem,5vw,4rem); line-height: 1.05; letter-spacing: -.025em; }
+	.filter-button { flex: none; border: 1.5px dashed rgba(181,56,90,.28); border-radius: 9999px; background: white; padding: .7rem 1rem; color: #3E3232; font-size: .875rem; font-weight: 900; transition: background 160ms, color 160ms, transform 160ms; }
+	.filter-button:active { transform: scale(.97); }
+	.filter-button[aria-pressed="true"] { border-style: solid; background: #B5385A; color: white; }
+	.product-card { overflow: hidden; border: 1.5px dashed rgba(181,56,90,.25); border-radius: 1.5rem; background: #FFF9F5; box-shadow: 0 14px 36px rgba(62,50,50,.07); }
+	.product-image { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; background: #FCE4EC; }
+	.faq-item { border: 1.5px dashed rgba(181,56,90,.25); border-radius: 1.25rem; background: white; padding: 0 1.25rem; }
+	.faq-item summary { cursor: pointer; list-style: none; padding: 1.15rem 2rem 1.15rem 0; color: #3E3232; font-weight: 900; position: relative; }
+	.faq-item summary::-webkit-details-marker { display: none; }
+	.faq-item summary::after { content: '+'; position: absolute; right: .15rem; top: 50%; transform: translateY(-50%); color: #B5385A; font-size: 1.35rem; }
+	.faq-item[open] summary::after { content: '−'; }
+	.faq-item p { border-top: 1px dashed rgba(181,56,90,.15); padding: 1rem 0 1.15rem; color: rgba(62,50,50,.68); font-size: .925rem; line-height: 1.75; }
+	.social-link { border: 1px solid rgba(181,56,90,.18); border-radius: 9999px; background: rgba(255,255,255,.65); padding: .65rem .9rem; color: #B5385A; font-size: .875rem; font-weight: 900; }
+	.floating-whatsapp { position: fixed; z-index: 45; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; height: 58px; width: 58px; place-items: center; border: 3px solid white; border-radius: 9999px; background: #25D366; box-shadow: 0 12px 30px rgba(37,211,102,.28); animation: whatsapp-breathe 3s ease-in-out infinite; }
+	.modal-shell { margin: auto; border: 0; background: transparent; text-align: center; }
+	.modal-shell::backdrop { background: rgba(62,50,50,.72); backdrop-filter: blur(8px); }
+	.modal-close { position: fixed; right: 1rem; top: 1rem; z-index: 2; height: 44px; width: 44px; border: 2px solid white; border-radius: 9999px; background: #B5385A; color: white; font-size: 1.75rem; line-height: 1; }
+	@keyframes whatsapp-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.055); } }
+	@media (hover: hover) and (pointer: fine) {
+		.button-primary:hover { background: #962b49; }
+		.button-secondary:hover { background: #B5385A; color: white; }
+		.whatsapp-pill:hover { background: #962b49; }
+		.floating-whatsapp:hover { animation-play-state: paused; transform: scale(1.04); }
+	}
+	@media (prefers-reduced-motion: reduce) { .floating-whatsapp { animation: none; } }
+</style>

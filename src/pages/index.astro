@@ -35,15 +35,15 @@ const heroMessage = `${whatsappBase}?text=Hola%20HiloBloom_Co!%20Me%20encantaria
 		<section id="inicio" class="relative overflow-hidden">
 			<div class="absolute -left-24 top-20 h-64 w-64 rounded-full bg-blush/70 blur-3xl"></div>
 			<div class="absolute -right-24 bottom-10 h-72 w-72 rounded-full bg-mauve/30 blur-3xl"></div>
-			<div class="mx-auto grid min-h-[620px] max-w-7xl items-center gap-10 px-5 py-14 sm:px-6 md:min-h-[680px] lg:grid-cols-[1.02fr_.98fr] lg:px-8">
+			<div class="mx-auto grid min-h-[620px] w-full max-w-7xl items-center gap-10 overflow-x-hidden px-4 py-12 sm:px-6 md:min-h-[680px] md:py-14 lg:grid-cols-[1.02fr_.98fr] lg:px-8">
 				<div class="relative z-10 max-w-2xl text-center lg:text-left">
 					<div class="mb-5 inline-flex items-center gap-2 rounded-full border border-dashed border-berry/40 bg-white/70 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.12em] text-berry shadow-sm">
 						<span class="h-2 w-2 rounded-full bg-berry"></span>
 						Hecho a mano en Ocaña, N.S.
 					</div>
-					<h1 class="font-display text-[clamp(3.1rem,8vw,5.8rem)] leading-[0.98] tracking-[-0.035em] text-berry">Donde cada hilo <span class="relative whitespace-nowrap italic">florece con amor <svg class="absolute -bottom-2 left-0 h-3 w-full text-mauve" viewBox="0 0 300 12" fill="none" aria-hidden="true"><path d="M3 8C65 2 126 11 297 4" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></span></h1>
+					<h1 class="hero-title font-display text-berry">Donde cada hilo <span class="relative inline italic">florece con amor <svg class="absolute -bottom-1 left-0 h-2.5 w-full max-w-full text-mauve sm:-bottom-2 sm:h-3" viewBox="0 0 300 12" fill="none" aria-hidden="true"><path d="M3 8C65 2 126 11 297 4" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></span></h1>
 					<p class="mx-auto mt-7 max-w-xl text-base leading-7 text-ink/75 sm:text-lg lg:mx-0">Creamos amigurumis personalizados, llaveros y regalos únicos tejidos punto a punto con calma, cariño y color.</p>
-					<div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
+					<div class="mt-8 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center lg:justify-start">
 						<a href={heroMessage} target="_blank" rel="noopener noreferrer" class="button-primary">
 							Pedir mi tejido por WhatsApp
 							<svg viewBox="0 0 24 24" class="h-5 w-5 fill-current" aria-hidden="true"><path d="M12.04 2a9.91 9.91 0 0 0-8.52 15.02L2 22l5.12-1.48A9.94 9.94 0 1 0 12.04 2Z"/></svg>
@@ -247,7 +247,9 @@ const heroMessage = `${whatsappBase}?text=Hola%20HiloBloom_Co!%20Me%20encantaria
 	.nav-link:hover::after { right: 0; }
 	.whatsapp-pill { display: inline-flex; align-items: center; gap: .5rem; border-radius: 9999px; background: #B5385A; padding: .75rem 1rem; color: white; font-size: .875rem; font-weight: 900; box-shadow: 0 8px 24px rgba(181,56,90,.16); transition: transform 160ms cubic-bezier(.23,1,.32,1), background 160ms; }
 	.whatsapp-pill:active { transform: scale(.97); }
-	.button-primary, .button-secondary { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 52px; border-radius: 9999px; padding: .9rem 1.35rem; font-weight: 900; transition: transform 160ms cubic-bezier(.23,1,.32,1), background 160ms, color 160ms; }
+	.hero-title { max-width: 100%; font-size: clamp(2.55rem, 14vw, 5.8rem); line-height: .98; letter-spacing: -.035em; overflow-wrap: normal; }
+	.button-primary, .button-secondary { display: inline-flex; width: 100%; max-width: 100%; align-items: center; justify-content: center; gap: .6rem; min-height: 52px; border-radius: 9999px; padding: .9rem 1.15rem; text-align: center; font-weight: 900; transition: transform 160ms cubic-bezier(.23,1,.32,1), background 160ms, color 160ms; }
+	@media (min-width: 640px) { .hero-title { font-size: clamp(3.6rem, 8vw, 5.8rem); } .button-primary, .button-secondary { width: auto; } }
 	.button-primary { background: #B5385A; color: white; box-shadow: 0 12px 30px rgba(181,56,90,.18); }
 	.button-secondary { border: 1.5px dashed rgba(181,56,90,.55); background: rgba(255,255,255,.72); color: #B5385A; }
 	.button-primary:active, .button-secondary:active { transform: scale(.97); }

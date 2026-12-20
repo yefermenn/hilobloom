@@ -1,0 +1,17 @@
+services:
+  hilobloom:
+    build:
+      context: .
+      args:
+        ASTRO_BASE: /
+    container_name: hilobloom
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      - npm-red
+
+networks:
+  npm-red:
+    name: npm-red
+    external: true

@@ -1,0 +1,117 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+---
+
+<Layout>
+	<main class="auth-page">
+		<a class="auth-back" href={`${basePath}#inicio`} aria-label="Volver al inicio">← HiloBloom_Co</a>
+		<section class="auth-card">
+			<p class="eyebrow">Espacio de administración</p>
+			<h1 class="font-display text-4xl text-berry">Qué alegría verte</h1>
+			<p class="mt-3 leading-7 text-ink/70">Inicia sesión para cuidar y actualizar nuestros tejidos.</p>
+
+			<form id="login-form" class="auth-form">
+				<label>Usuario
+					<input name="username" type="text" autocomplete="username" required minlength="2" />
+				</label>
+				<label>Contraseña
+					<input name="password" type="password" autocomplete="current-password" required minlength="1" />
+				</label>
+				<p id="login-message" class="auth-message" role="status" aria-live="polite"></p>
+				<button id="login-submit" class="button-primary" type="submit">Iniciar sesión</button>
+			</form>
+
+			<div id="active-session" class="active-session" hidden>
+				<p class="font-extrabold text-berry">Tu sesión ya está iniciada.</p>
+				<a id="catalog-link" class="button-primary" href={`${basePath}#catalogo`}>Volver al catálogo</a>
+				<button id="logout-button" class="button-secondary" type="button">Cerrar sesión</button>
+			</div>
+		</section>
+	</main>
+
+	<script>
+		import { ApiError, clearSession, getToken, login, saveToken, watchTokenExpiry } from '../lib/api';
+
+		const form = document.querySelector<HTMLFormElement>('#login-form');
+		const message = document.querySelector<HTMLElement>('#login-message');
+		const submit = document.querySelector<HTMLButtonElement>('#login-submit');
+		const activeSession = document.querySelector<HTMLElement>('#active-session');
+		const catalogLink = document.querySelector<HTMLAnchorElement>('#catalog-link');
+		const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+
+		function destination(): string {
+			const requested = new URL(window.location.href).searchParams.get('returnTo');
+			if (!requested || !requested.startsWith('/') || requested.startsWith('//')) return `${basePath}#catalogo`;
+			const parsed = new URL(requested, window.location.origin);
+			return parsed.origin === window.location.origin ? `${parsed.pathname}${parsed.search}${parsed.hash}` : `${basePath}#catalogo`;
+		}
+
+		const returnTo = destination();
+		if (catalogLink) catalogLink.href = returnTo;
+		const expiredNotice = window.sessionStorage.getItem('hilobloom_session_notice');
+		if (expiredNotice && message) {
+			message.textContent = expiredNotice;
+			window.sessionStorage.removeItem('hilobloom_session_notice');
+		}
+
+		if (getToken()) {
+			if (form) form.hidden = true;
+			if (activeSession) activeSession.hidden = false;
+		}
+
+		form?.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			if (!message || !submit) return;
+			const data = new FormData(form);
+			const username = String(data.get('username')).trim();
+			const password = String(data.get('password'));
+			if (!username || !password) {
+				message.textContent = 'Escribe tu usuario y contraseña para continuar.';
+				return;
+			}
+
+			message.textContent = '';
+			submit.disabled = true;
+			submit.textContent = 'Validando...';
+			try {
+				const result = await login(username, password);
+				saveToken(result.access_token);
+				window.location.assign(returnTo);
+			} catch (error) {
+				message.textContent = error instanceof ApiError && error.status === 401
+					? 'El usuario o la contraseña no son correctos. Revisa tus datos e inténtalo nuevamente.'
+					: error instanceof Error ? error.message : 'No pudimos iniciar sesión. Inténtalo nuevamente.';
+			} finally {
+				submit.disabled = false;
+				submit.textContent = 'Iniciar sesión';
+			}
+		});
+
+		document.querySelector('#logout-button')?.addEventListener('click', () => {
+			clearSession();
+			if (activeSession) activeSession.hidden = true;
+			if (form) form.hidden = false;
+			if (message) message.textContent = 'Has cerrado sesión.';
+		});
+
+		window.addEventListener('hilobloom:session-ended', () => {
+			if (activeSession) activeSession.hidden = true;
+			if (form) form.hidden = false;
+		});
+		if (getToken()) watchTokenExpiry();
+	</script>
+
+	<style is:global>
+		.auth-page { display: grid; min-height: 100vh; align-content: center; justify-items: center; gap: 2rem; overflow: hidden; background: radial-gradient(circle at 15% 20%, rgba(216,191,216,.45), transparent 28%), radial-gradient(circle at 85% 80%, rgba(243,188,207,.5), transparent 30%), #FFF9F5; padding: 2rem 1rem; }
+		.auth-back { justify-self: center; color: #B5385A; font-weight: 900; }
+		.auth-card { width: min(100%, 480px); border: 1.5px dashed rgba(181,56,90,.35); border-radius: 2rem; background: rgba(255,255,255,.82); padding: clamp(1.5rem, 5vw, 2.5rem); box-shadow: 0 24px 70px rgba(62,50,50,.1); }
+		.auth-form, .active-session { display: grid; gap: 1rem; margin-top: 1.75rem; }
+		.auth-form label { display: grid; gap: .45rem; color: #3E3232; font-size: .9rem; font-weight: 900; }
+		.auth-form input { width: 100%; border: 1px dashed rgba(181,56,90,.4); border-radius: .9rem; background: #FFF9F5; padding: .85rem 1rem; color: #3E3232; outline-color: #B5385A; }
+		.auth-form .button-primary, .active-session .button-primary, .active-session .button-secondary { width: 100%; }
+		.auth-message { min-height: 1.2rem; color: #B5385A; font-size: .875rem; line-height: 1.5; }
+		.active-session[hidden], .auth-form[hidden] { display: none; }
+	</style>
+</Layout>

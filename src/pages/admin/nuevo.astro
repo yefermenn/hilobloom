@@ -1,0 +1,262 @@
+---
+import Layout from '../../layouts/Layout.astro';
+
+const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+---
+
+<Layout>
+	<main id="admin-page" class="admin-page" hidden>
+		<a class="auth-back" href={`${basePath}#catalogo`}>← Volver al catálogo</a>
+		<section class="admin-create-card">
+			<p class="eyebrow">Espacio de administración</p>
+			<h1 class="font-display text-4xl text-berry">Agregar un tejido</h1>
+			<p class="mt-3 leading-7 text-ink/70">Cuéntanos sobre esta pieza hecha a mano. Luego puedes subir sus fotografías.</p>
+
+			<form id="product-form" class="admin-create-form">
+				<label>Nombre
+					<input name="nombre" type="text" maxlength="160" required />
+				</label>
+				<label>Descripción
+					<textarea name="descripcion" rows="5" required></textarea>
+				</label>
+				<label>Categoría
+					<select name="categoria" required>
+						<option value="">Cargando categorías...</option>
+					</select>
+				</label>
+				<label>Orden
+					<input name="orden" type="number" step="1" value="0" required />
+				</label>
+				<label class="admin-checkbox"><input name="activo" type="checkbox" checked /> Producto activo</label>
+				<p id="create-message" class="create-message" role="status" aria-live="polite"></p>
+				<button id="create-submit" class="button-primary" type="submit">Crear producto</button>
+			</form>
+
+			<section id="created-step" class="created-step" hidden>
+				<div class="created-heart" aria-hidden="true">♡</div>
+				<h2 class="font-display text-2xl text-berry">¡Tu tejido ya está en el catálogo!</h2>
+				<p id="created-message" class="mt-2 text-sm leading-6 text-ink/70"></p>
+				<div id="uploaded-image-preview" class="image-preview-grid mt-4" aria-live="polite"></div>
+				<form id="image-form" class="admin-create-form">
+					<label>Subir imágenes ahora
+						<input id="new-image-file" name="files" type="file" accept="image/*" multiple />
+					</label>
+					<div id="new-image-preview" class="image-preview-grid" aria-live="polite"></div>
+					<p id="image-message" class="create-message" role="status" aria-live="polite"></p>
+					<button id="image-submit" class="button-primary" type="submit">Subir imágenes</button>
+				</form>
+				<a class="button-secondary mt-4" href={`${basePath}#catalogo`}>Volver al catálogo</a>
+			</section>
+		</section>
+	</main>
+
+	<script>
+		import { ApiError, createProduct, getCategories, getToken, subirImagenesProducto, watchTokenExpiry } from '../../lib/api';
+		import type { Product } from '../../lib/api';
+
+		const page = document.querySelector<HTMLElement>('#admin-page');
+		const form = document.querySelector<HTMLFormElement>('#product-form');
+		const categorySelect = form?.elements.namedItem('categoria');
+		const message = document.querySelector<HTMLElement>('#create-message');
+		const submit = document.querySelector<HTMLButtonElement>('#create-submit');
+		const createdStep = document.querySelector<HTMLElement>('#created-step');
+		const createdMessage = document.querySelector<HTMLElement>('#created-message');
+		const uploadedImagePreview = document.querySelector<HTMLElement>('#uploaded-image-preview');
+		const imageForm = document.querySelector<HTMLFormElement>('#image-form');
+		const imageFile = document.querySelector<HTMLInputElement>('#new-image-file');
+		const imagePreview = document.querySelector<HTMLElement>('#new-image-preview');
+		const imageMessage = document.querySelector<HTMLElement>('#image-message');
+		const imageSubmit = document.querySelector<HTMLButtonElement>('#image-submit');
+		const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+		let createdProduct: Product | null = null;
+		let selectedImages: File[] = [];
+		let previewUrls: string[] = [];
+
+		function renderImagePreviews() {
+			if (!imagePreview) return;
+			previewUrls.forEach((url) => URL.revokeObjectURL(url));
+			previewUrls = [];
+			imagePreview.replaceChildren();
+			selectedImages.forEach((file, index) => {
+				const url = URL.createObjectURL(file);
+				previewUrls.push(url);
+				const item = document.createElement('div');
+				item.className = 'image-preview-item';
+				const image = document.createElement('img');
+				image.src = url;
+				image.alt = `Vista previa ${index + 1}: ${file.name}`;
+				const remove = document.createElement('button');
+				remove.type = 'button';
+				remove.className = 'image-preview-remove';
+				remove.setAttribute('aria-label', `Quitar ${file.name}`);
+				remove.textContent = '×';
+				remove.addEventListener('click', () => {
+					selectedImages.splice(index, 1);
+					renderImagePreviews();
+				});
+				item.append(image, remove);
+				imagePreview.append(item);
+			});
+		}
+
+		function renderUploadedImages() {
+			if (!uploadedImagePreview || !createdProduct) return;
+			uploadedImagePreview.replaceChildren();
+			createdProduct.imagenes.forEach((image, index) => {
+				const item = document.createElement('div');
+				item.className = 'image-preview-item';
+				const thumbnail = document.createElement('img');
+				thumbnail.src = image.thumb;
+				thumbnail.alt = `Imagen ${index + 1} de ${createdProduct?.nombre}`;
+				thumbnail.addEventListener('error', () => {
+					console.error(`[HiloBloom] No se pudo cargar la imagen subida de ${createdProduct?.nombre}.`, {
+						productId: createdProduct?.id,
+						url: thumbnail.currentSrc || thumbnail.src,
+					});
+				});
+				item.append(thumbnail);
+				uploadedImagePreview.append(item);
+			});
+		}
+
+		function showMessage(node: HTMLElement | null, text: string, isError = false) {
+			if (!node) return;
+			node.textContent = text;
+			node.classList.toggle('error', isError);
+		}
+
+		function returnToLogin() {
+			const target = `${window.location.pathname}${window.location.search}`;
+			window.location.replace(`${basePath}login?returnTo=${encodeURIComponent(target)}`);
+		}
+
+		if (!getToken()) returnToLogin();
+		else if (page) page.hidden = false;
+
+		window.addEventListener('hilobloom:session-ended', () => returnToLogin());
+		if (getToken()) watchTokenExpiry();
+
+		async function loadCategories() {
+			if (!(categorySelect instanceof HTMLSelectElement)) return;
+			try {
+				const categories = await getCategories();
+				categorySelect.replaceChildren();
+				for (const category of categories) {
+					const option = document.createElement('option');
+					option.value = category.slug;
+					option.textContent = category.nombre;
+					categorySelect.append(option);
+				}
+				if (!categories.length) {
+					const option = document.createElement('option');
+					option.value = '';
+					option.textContent = 'No hay categorías disponibles';
+					categorySelect.append(option);
+					categorySelect.disabled = true;
+					if (submit) submit.disabled = true;
+					showMessage(message, 'No hay categorías disponibles para crear el producto.', true);
+				}
+			} catch (error) {
+				showMessage(message, error instanceof Error ? error.message : 'No pudimos cargar las categorías.', true);
+				if (submit) submit.disabled = true;
+			}
+		}
+		if (getToken()) void loadCategories();
+
+		form?.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			if (!submit) return;
+			const data = new FormData(form);
+			const order = Number(data.get('orden'));
+			const nombre = String(data.get('nombre')).trim();
+			const descripcion = String(data.get('descripcion')).trim();
+			if (!Number.isInteger(order)) {
+				showMessage(message, 'El orden debe ser un número entero.', true);
+				return;
+			}
+			if (!nombre || !descripcion) {
+				showMessage(message, 'El nombre y la descripción son obligatorios.', true);
+				return;
+			}
+			submit.disabled = true;
+			submit.textContent = 'Creando...';
+			showMessage(message, '');
+			try {
+				createdProduct = await createProduct({
+					nombre,
+					descripcion,
+					categoria: String(data.get('categoria')),
+					orden: order,
+					activo: data.get('activo') === 'on',
+				});
+				form.hidden = true;
+				if (createdStep) createdStep.hidden = false;
+				if (createdMessage) createdMessage.textContent = `“${createdProduct.nombre}” ya está creado y aparecerá en el catálogo. Puedes añadir la foto ahora o hacerlo desde la tarjeta cuando quieras.`;
+				imageFile?.focus();
+			} catch (error) {
+				const errorMessage = error instanceof ApiError && error.status === 401
+					? 'Tu sesión terminó. Inicia sesión para continuar.'
+					: error instanceof Error ? error.message : 'No se pudo crear el producto.';
+				showMessage(message, errorMessage, true);
+			} finally {
+				submit.disabled = false;
+				submit.textContent = 'Crear producto';
+			}
+		});
+
+		imageFile?.addEventListener('change', () => {
+			selectedImages.push(...Array.from(imageFile.files || []));
+			imageFile.value = '';
+			renderImagePreviews();
+		});
+
+		imageForm?.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			if (!selectedImages.length || !createdProduct) {
+				showMessage(imageMessage, 'Selecciona al menos una imagen antes de subirla.', true);
+				return;
+			}
+			if (imageSubmit) {
+				imageSubmit.disabled = true;
+				imageSubmit.textContent = 'Subiendo...';
+			}
+			try {
+				createdProduct = await subirImagenesProducto(createdProduct.id, selectedImages);
+				renderUploadedImages();
+				selectedImages = [];
+				renderImagePreviews();
+				showMessage(imageMessage, 'Las imágenes se subieron correctamente. Ya puedes verlas en el catálogo.');
+			} catch (error) {
+				showMessage(imageMessage, error instanceof Error ? error.message : 'No se pudo subir la imagen.', true);
+			} finally {
+				if (imageSubmit) {
+					imageSubmit.disabled = false;
+					imageSubmit.textContent = 'Subir imágenes';
+				}
+			}
+		});
+	</script>
+
+	<style is:global>
+		.admin-page { display: grid; min-height: 100vh; align-content: center; justify-items: center; gap: 1.5rem; background: radial-gradient(circle at 15% 20%, rgba(216,191,216,.45), transparent 28%), radial-gradient(circle at 85% 80%, rgba(243,188,207,.5), transparent 30%), #FFF9F5; padding: 2rem 1rem; }
+		.admin-page[hidden] { display: none; }
+		.auth-back { color: #B5385A; font-weight: 900; }
+		.admin-create-card { width: min(100%, 680px); border: 1.5px dashed rgba(181,56,90,.35); border-radius: 2rem; background: rgba(255,255,255,.86); padding: clamp(1.5rem, 5vw, 2.5rem); box-shadow: 0 24px 70px rgba(62,50,50,.1); }
+		.admin-create-form { display: grid; gap: 1rem; margin-top: 1.75rem; }
+		.admin-create-form label { display: grid; gap: .45rem; color: #3E3232; font-size: .9rem; font-weight: 900; }
+		.admin-create-form input:not([type="checkbox"]), .admin-create-form textarea, .admin-create-form select { width: 100%; border: 1px dashed rgba(181,56,90,.4); border-radius: .9rem; background: #FFF9F5; padding: .85rem 1rem; color: #3E3232; outline-color: #B5385A; }
+		.admin-create-form input[type="file"] { border: 1px dashed rgba(181,56,90,.4); border-radius: .9rem; background: #FFF9F5; padding: .7rem; }
+		.admin-create-form .button-primary { width: 100%; }
+		.admin-checkbox { display: flex !important; align-items: center; gap: .65rem !important; }
+		.admin-checkbox input { accent-color: #B5385A; }
+		.create-message { min-height: 1.2rem; color: rgba(62,50,50,.72); font-size: .875rem; line-height: 1.5; }
+		.create-message.error { color: #B5385A; }
+		.created-step { margin-top: 2rem; border-top: 1px dashed rgba(181,56,90,.22); padding-top: 2rem; }
+		.created-step[hidden] { display: none; }
+		.created-heart { margin-bottom: .75rem; color: #B5385A; font-size: 2.5rem; }
+		.image-preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .75rem; }
+		.image-preview-item { position: relative; aspect-ratio: 1; overflow: hidden; border: 1px dashed rgba(181,56,90,.35); border-radius: 1rem; background: #FCE4EC; }
+		.image-preview-item img { height: 100%; width: 100%; object-fit: cover; }
+		.image-preview-remove { position: absolute; top: .35rem; right: .35rem; display: grid; height: 28px; width: 28px; place-items: center; border-radius: 9999px; background: #B5385A; color: white; font-size: 1.25rem; line-height: 1; }
+	</style>
+</Layout>

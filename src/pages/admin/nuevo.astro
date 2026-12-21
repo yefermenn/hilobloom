@@ -52,8 +52,10 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 
 	<script>
 		import { ApiError, createProduct, getCategories, getToken, subirImagenesProducto, watchTokenExpiry } from '../../lib/api';
+		import { setButtonLoading, showQueuedToast, showToast } from '../../lib/toast';
 		import type { Product } from '../../lib/api';
 
+		showQueuedToast();
 		const page = document.querySelector<HTMLElement>('#admin-page');
 		const form = document.querySelector<HTMLFormElement>('#product-form');
 		const categorySelect = form?.elements.namedItem('categoria');
@@ -90,6 +92,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 				remove.className = 'image-preview-remove';
 				remove.setAttribute('aria-label', `Quitar ${file.name}`);
 				remove.textContent = '×';
+				remove.disabled = Boolean(imageSubmit?.disabled);
 				remove.addEventListener('click', () => {
 					selectedImages.splice(index, 1);
 					renderImagePreviews();
@@ -157,7 +160,9 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 					showMessage(message, 'No hay categorías disponibles para crear el producto.', true);
 				}
 			} catch (error) {
-				showMessage(message, error instanceof Error ? error.message : 'No pudimos cargar las categorías.', true);
+				const text = error instanceof Error ? error.message : 'No pudimos cargar las categorías.';
+				showMessage(message, text, true);
+				showToast(text, 'error');
 				if (submit) submit.disabled = true;
 			}
 		}
@@ -178,8 +183,8 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 				showMessage(message, 'El nombre y la descripción son obligatorios.', true);
 				return;
 			}
-			submit.disabled = true;
-			submit.textContent = 'Creando...';
+			setButtonLoading(submit, 'Creando tejido...');
+			form.setAttribute('aria-busy', 'true');
 			showMessage(message, '');
 			try {
 				createdProduct = await createProduct({
@@ -192,15 +197,17 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 				form.hidden = true;
 				if (createdStep) createdStep.hidden = false;
 				if (createdMessage) createdMessage.textContent = `“${createdProduct.nombre}” ya está creado y aparecerá en el catálogo. Puedes añadir la foto ahora o hacerlo desde la tarjeta cuando quieras.`;
+				showToast('El tejido se creó correctamente.', 'success');
 				imageFile?.focus();
 			} catch (error) {
 				const errorMessage = error instanceof ApiError && error.status === 401
 					? 'Tu sesión terminó. Inicia sesión para continuar.'
 					: error instanceof Error ? error.message : 'No se pudo crear el producto.';
 				showMessage(message, errorMessage, true);
+				showToast(errorMessage, 'error');
 			} finally {
-				submit.disabled = false;
-				submit.textContent = 'Crear producto';
+				setButtonLoading(submit, null);
+				form.removeAttribute('aria-busy');
 			}
 		});
 
@@ -216,23 +223,27 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 				showMessage(imageMessage, 'Selecciona al menos una imagen antes de subirla.', true);
 				return;
 			}
-			if (imageSubmit) {
-				imageSubmit.disabled = true;
-				imageSubmit.textContent = 'Subiendo...';
-			}
+			if (imageSubmit) setButtonLoading(imageSubmit, `Subiendo ${selectedImages.length} imágenes...`);
+			imageForm.setAttribute('aria-busy', 'true');
+			if (imageFile) imageFile.disabled = true;
+			imagePreview?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => { button.disabled = true; });
 			try {
 				createdProduct = await subirImagenesProducto(createdProduct.id, selectedImages);
 				renderUploadedImages();
+				const uploadedCount = selectedImages.length;
 				selectedImages = [];
 				renderImagePreviews();
-				showMessage(imageMessage, 'Las imágenes se subieron correctamente. Ya puedes verlas en el catálogo.');
+				showMessage(imageMessage, `✓ ${uploadedCount} ${uploadedCount === 1 ? 'imagen subida' : 'imágenes subidas'} correctamente. Ya puedes verlas en el catálogo.`);
+				showToast(`${uploadedCount} ${uploadedCount === 1 ? 'imagen subida' : 'imágenes subidas'} correctamente.`, 'success');
 			} catch (error) {
-				showMessage(imageMessage, error instanceof Error ? error.message : 'No se pudo subir la imagen.', true);
+				const text = error instanceof Error ? error.message : 'No se pudo subir la imagen.';
+				showMessage(imageMessage, text, true);
+				showToast(text, 'error');
 			} finally {
-				if (imageSubmit) {
-					imageSubmit.disabled = false;
-					imageSubmit.textContent = 'Subir imágenes';
-				}
+				if (imageSubmit) setButtonLoading(imageSubmit, null);
+				if (imageFile) imageFile.disabled = false;
+				imagePreview?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => { button.disabled = false; });
+				imageForm.removeAttribute('aria-busy');
 			}
 		});
 	</script>

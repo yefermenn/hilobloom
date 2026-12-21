@@ -81,8 +81,8 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 					<button type="button" role="tab" aria-selected="true" data-filter="all" class="filter-button" aria-pressed="true">Todos</button>
 				</div>
 
-				<p id="catalog-status" class="mt-5 text-center text-sm text-ink/65" role="status" aria-live="polite">Cargando nuestros tejidos...</p>
-				<div id="catalog-grid" class="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-live="polite">
+				<p id="catalog-status" class="mt-5 text-center text-sm text-ink/65" role="status" aria-live="polite"></p>
+				<div id="catalog-grid" class="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-live="polite" aria-busy="true">
 					{Array.from({ length: 4 }, (_, index) => <div class="catalog-skeleton" aria-hidden="true" style={`animation-delay:${index * 100}ms`}></div>)}
 				</div>
 			</div>
@@ -195,6 +195,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 				<div class="detail-stage">
 					<button type="button" class="carousel-arrow left-3" data-slide-previous aria-label="Imagen anterior">‹</button>
 					<img id="detail-image" alt="" />
+					<div id="detail-image-loader" class="detail-image-loader" role="status" aria-label="Cargando imagen" hidden><span class="button-spinner" aria-hidden="true"></span></div>
 					<div id="detail-placeholder" class="image-placeholder" hidden>Una pieza hecha con mucho cariño</div>
 					<button type="button" class="carousel-arrow right-3" data-slide-next aria-label="Imagen siguiente">›</button>
 				</div>
@@ -232,13 +233,27 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 			<label>Selecciona una o varias imágenes<input id="upload-file" name="files" type="file" accept="image/*" multiple /></label>
 			<div id="upload-preview-grid" class="image-manager-grid" aria-live="polite"></div>
 			<p class="form-message" data-form-message role="status"></p>
+			<div id="upload-progress" class="indeterminate-progress" aria-label="Subida en curso" hidden></div>
 			<button class="button-primary" type="submit">Subir imágenes</button>
 		</form>
 	</dialog>
 
+	<dialog id="confirmation-modal" class="form-modal confirmation-modal" aria-labelledby="confirmation-title" aria-describedby="confirmation-description">
+		<div class="confirmation-content">
+			<p class="eyebrow">Confirmar acción</p>
+			<h2 id="confirmation-title" class="font-display text-3xl text-berry"></h2>
+			<p id="confirmation-description" class="mt-3 leading-6 text-ink/75"></p>
+			<div class="confirmation-actions">
+				<button type="button" class="button-secondary" data-confirm-cancel>Cancelar</button>
+				<button type="button" class="button-danger" data-confirm-accept>Eliminar</button>
+			</div>
+		</div>
+	</dialog>
+
 	<script>
-		import { ApiError, clearSession, deleteProduct, eliminarImagenProducto, getCategories, getProducts, getToken, subirImagenesProducto, updateProduct, watchTokenExpiry } from '../lib/api';
+		import { clearSession, deleteProduct, eliminarImagenProducto, getCategories, getProducts, getToken, subirImagenesProducto, updateProduct, watchTokenExpiry } from '../lib/api';
 		import type { Category, Product, ProductImage } from '../lib/api';
+		import { setButtonLoading, showQueuedToast, showToast } from '../lib/toast';
 
 		const whatsappBase = 'https://wa.me/573223175758';
 		const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
@@ -253,6 +268,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 		const detailImage = document.querySelector<HTMLImageElement>('#detail-image');
 		const detailThumbs = document.querySelector<HTMLElement>('#detail-thumbnails');
 		const detailPlaceholder = document.querySelector<HTMLElement>('#detail-placeholder');
+		const detailImageLoader = document.querySelector<HTMLElement>('#detail-image-loader');
 		const editModal = document.querySelector<HTMLDialogElement>('#edit-modal');
 		const editForm = document.querySelector<HTMLFormElement>('#edit-form');
 		const uploadModal = document.querySelector<HTMLDialogElement>('#upload-modal');
@@ -260,6 +276,12 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 		const uploadFile = document.querySelector<HTMLInputElement>('#upload-file');
 		const uploadPreviewGrid = document.querySelector<HTMLElement>('#upload-preview-grid');
 		const existingImageGrid = document.querySelector<HTMLElement>('#existing-image-grid');
+		const confirmationModal = document.querySelector<HTMLDialogElement>('#confirmation-modal');
+		const confirmationTitle = document.querySelector<HTMLElement>('#confirmation-title');
+		const confirmationDescription = document.querySelector<HTMLElement>('#confirmation-description');
+		const confirmationAccept = confirmationModal?.querySelector<HTMLButtonElement>('[data-confirm-accept]');
+		const confirmationCancel = confirmationModal?.querySelector<HTMLButtonElement>('[data-confirm-cancel]');
+		const uploadProgress = document.querySelector<HTMLElement>('#upload-progress');
 		let categories: Category[] = [];
 		let products: Product[] = [];
 		let selectedCategory = 'all';
@@ -272,6 +294,9 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 		let detailProductId = '';
 		let isAdmin = false;
 		let stopWatchingExpiry: (() => void) | null = null;
+		let confirmationResolver: ((accepted: boolean) => void) | null = null;
+		let isConfirmingDestructive = false;
+		let isUploading = false;
 
 		function setStatus(message: string, isError = false) {
 			if (!status) return;
@@ -279,13 +304,54 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 			status.classList.toggle('text-berry', isError);
 		}
 
+		function renderSkeletons() {
+			if (!grid) return;
+			grid.setAttribute('aria-busy', 'true');
+			grid.replaceChildren(...Array.from({ length: 8 }, (_, index) => {
+				const skeleton = document.createElement('div');
+				skeleton.className = 'catalog-skeleton';
+				skeleton.setAttribute('aria-hidden', 'true');
+				skeleton.style.animationDelay = `${index * 70}ms`;
+				return skeleton;
+			}));
+		}
+
+		function renderCatalogError(error: unknown) {
+			if (!grid) return;
+			grid.setAttribute('aria-busy', 'false');
+			grid.replaceChildren();
+			const message = error instanceof Error ? error.message : 'No pudimos conectar con el catálogo.';
+			const panel = document.createElement('div');
+			panel.className = 'catalog-error col-span-full';
+			panel.setAttribute('role', 'alert');
+			const text = document.createElement('p');
+			text.textContent = `${message} Puedes intentarlo nuevamente.`;
+			const retry = document.createElement('button');
+			retry.type = 'button';
+			retry.className = 'button-secondary catalog-retry';
+			retry.textContent = 'Reintentar';
+			retry.addEventListener('click', () => { void initializeCatalog(); });
+			panel.append(text, retry);
+			grid.append(panel);
+			setStatus('No pudimos cargar los tejidos.', true);
+			showToast(message, 'error');
+		}
+
 		function monitorImageLoad(image: HTMLImageElement, product: Product, usage: string) {
+			image.addEventListener('load', () => image.classList.add('is-loaded'), { once: true });
 			image.addEventListener('error', () => {
 				console.error(`[HiloBloom] No se pudo cargar una imagen de ${product.nombre} (${usage}).`, {
 					productId: product.id,
 					url: image.currentSrc || image.src,
 				});
+				detailImage?.addEventListener('load', () => {
+					if (detailImage.dataset.requestedSrc !== detailImage.src) return;
+					detailImage.classList.add('is-loaded');
+					detailImage.closest('.detail-stage')?.setAttribute('aria-busy', 'false');
+					if (detailImageLoader) detailImageLoader.hidden = true;
+				});
 			});
+			if (image.complete && image.naturalWidth > 0) image.classList.add('is-loaded');
 		}
 
 		function safeImageList(product: Product): ProductImage[] {
@@ -314,7 +380,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 				img.sizes = '(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 25vw';
 				img.alt = product.nombre;
 				img.loading = 'lazy';
-				img.className = 'h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.025]';
+				img.className = 'card-product-image h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.025]';
 				monitorImageLoad(img, product, 'tarjeta');
 				imageButton.append(img);
 			} else {
@@ -386,16 +452,36 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 
 		function renderProducts() {
 			if (!grid) return;
+			grid.setAttribute('aria-busy', 'false');
 			grid.replaceChildren();
 			const visible = products.filter((product) => selectedCategory === 'all' || product.categoria.slug === selectedCategory);
 			if (!visible.length) {
-				const empty = document.createElement('p');
-				empty.className = 'col-span-full rounded-3xl border border-dashed border-berry/30 bg-white/70 p-8 text-center text-ink/70';
-				empty.textContent = products.length ? 'Aún no hay tejidos en esta categoría.' : 'Pronto compartiremos nuevos tejidos. Vuelve a visitarnos.';
+				const empty = document.createElement('div');
+				empty.className = 'catalog-empty col-span-full';
+				const text = document.createElement('p');
+				text.textContent = products.length ? 'Aún no hay tejidos en esta categoría. Explora todas nuestras piezas.' : 'Pronto compartiremos nuevos tejidos. Vuelve a visitarnos.';
+				empty.append(text);
+				if (products.length && selectedCategory !== 'all') {
+					const all = document.createElement('button');
+					all.type = 'button';
+					all.className = 'button-secondary catalog-retry';
+					all.textContent = 'Volver a Todos';
+					all.addEventListener('click', () => {
+						selectedCategory = 'all';
+						updateCategoryTabs();
+						renderProducts();
+					});
+					empty.append(all);
+				}
 				grid.append(empty);
 				return;
 			}
-			for (const product of visible) grid.append(renderCard(product));
+			for (const product of visible) {
+				const card = renderCard(product);
+				card.classList.add('card-enter');
+				grid.append(card);
+				requestAnimationFrame(() => card.classList.add('card-entered'));
+			}
 		}
 
 		function renderCategories() {
@@ -466,6 +552,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 			detailThumbs.replaceChildren();
 			detailPlaceholder.hidden = slides.length > 0;
 			detailImage.hidden = slides.length === 0;
+			if (detailImageLoader) detailImageLoader.hidden = slides.length === 0;
 			document.querySelectorAll<HTMLButtonElement>('[data-slide-previous], [data-slide-next]').forEach((button) => { button.hidden = slides.length < 2; });
 			slides.forEach((slide, index) => {
 				const thumb = document.createElement('button');
@@ -495,6 +582,10 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 			if (!slides.length || !detailImage) return;
 			activeSlide = (index + slides.length) % slides.length;
 			const image = slides[activeSlide];
+			detailImage.classList.remove('is-loaded');
+			detailImage.dataset.requestedSrc = image.large;
+			detailImage.closest('.detail-stage')?.setAttribute('aria-busy', 'true');
+			detailImageLoader && (detailImageLoader.hidden = false);
 			detailImage.src = image.large;
 			detailImage.removeAttribute('srcset');
 			detailImage.sizes = '(max-width: 800px) 92vw, 50vw';
@@ -502,6 +593,10 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 			detailThumbs?.querySelectorAll<HTMLButtonElement>('button').forEach((button, itemIndex) => {
 				button.setAttribute('aria-current', String(itemIndex === activeSlide));
 			});
+			if (detailImage.complete && detailImage.naturalWidth > 0) {
+				detailImage.classList.add('is-loaded');
+				if (detailImageLoader) detailImageLoader.hidden = true;
+			}
 		}
 
 		function openEdit(product: Product) {
@@ -548,6 +643,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 				remove.className = 'image-manager-remove';
 				remove.setAttribute('aria-label', `Quitar ${file.name}`);
 				remove.textContent = '×';
+				remove.disabled = isUploading;
 				remove.addEventListener('click', () => {
 					selectedUploadFiles.splice(index, 1);
 					renderUploadPreviews();
@@ -581,6 +677,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 				remove.className = 'image-manager-remove';
 				remove.setAttribute('aria-label', `Eliminar foto ${index + 1}`);
 				remove.textContent = '×';
+				remove.disabled = isUploading;
 				remove.addEventListener('click', () => { void removeProductImage(product, image.id, remove); });
 				item.append(thumbnail, remove);
 				existingImageGrid.append(item);
@@ -589,16 +686,36 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 
 		async function removeProductImage(product: Product, imageId: string, button: HTMLButtonElement) {
 			if (!isAdmin) return;
-			button.disabled = true;
+			const confirmed = await confirmDestructive('¿Eliminar esta foto?', 'La imagen se quitará de la galería de este tejido. Esta acción no se puede deshacer.');
+			if (!confirmed) return;
+			if (confirmationAccept) setButtonLoading(confirmationAccept, 'Eliminando...');
+			const item = button.closest<HTMLElement>('.image-manager-item');
+			setButtonLoading(button, ' ');
+			button.setAttribute('aria-label', 'Eliminando foto');
+			if (item) {
+				item.classList.add('is-removing-image');
+				item.setAttribute('aria-busy', 'true');
+			}
 			try {
 				await eliminarImagenProducto(product.id, imageId);
 				const images = safeImageList(product).filter((image) => image.id !== imageId);
 				const updated: Product = { ...product, imagenes: images, imagen: images[0] || null };
 				replaceProduct(updated);
-				setFormMessage(uploadForm!, 'La foto se eliminó correctamente.');
+				if (uploadForm) setFormMessage(uploadForm, 'La foto se eliminó correctamente.');
+				showToast('La imagen se eliminó correctamente.', 'success');
 			} catch (error) {
-				setFormMessage(uploadForm!, error instanceof Error ? error.message : 'No se pudo eliminar la foto.', true);
-				button.disabled = false;
+				const message = error instanceof Error ? error.message : 'No se pudo eliminar la foto.';
+				if (uploadForm) setFormMessage(uploadForm, message, true);
+				showToast(message, 'error');
+				if (item) {
+					item.classList.remove('is-removing-image');
+					item.removeAttribute('aria-busy');
+				}
+				setButtonLoading(button, null);
+				button.textContent = '×';
+				button.setAttribute('aria-label', 'Eliminar foto');
+			} finally {
+				closeConfirmation();
 			}
 		}
 
@@ -623,6 +740,40 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 			}
 		}
 
+		function finishConfirmation(accepted: boolean) {
+			const resolve = confirmationResolver;
+			confirmationResolver = null;
+			if (accepted) {
+				isConfirmingDestructive = true;
+				if (confirmationCancel) confirmationCancel.disabled = true;
+				resolve?.(true);
+				return;
+			}
+			isConfirmingDestructive = false;
+			if (confirmationCancel) confirmationCancel.disabled = false;
+			if (confirmationModal?.open) confirmationModal.close();
+			resolve?.(accepted);
+		}
+
+		function closeConfirmation() {
+			isConfirmingDestructive = false;
+			if (confirmationCancel) confirmationCancel.disabled = false;
+			if (confirmationAccept) setButtonLoading(confirmationAccept, null);
+			if (confirmationModal?.open) confirmationModal.close();
+		}
+
+		function confirmDestructive(title: string, warning: string): Promise<boolean> {
+			if (!confirmationModal || !confirmationTitle || !confirmationDescription) return Promise.resolve(false);
+			if (confirmationResolver) finishConfirmation(false);
+			isConfirmingDestructive = false;
+			if (confirmationCancel) confirmationCancel.disabled = false;
+			if (confirmationAccept) setButtonLoading(confirmationAccept, null);
+			confirmationTitle.textContent = title;
+			confirmationDescription.textContent = warning;
+			confirmationModal.showModal();
+			return new Promise((resolve) => { confirmationResolver = resolve; });
+		}
+
 		function replaceProduct(updated: Product) {
 			products = products.map((product) => product.id === updated.id ? updated : product);
 			const previous = grid?.querySelector<HTMLElement>(`[data-product-id="${CSS.escape(updated.id)}"]`);
@@ -632,14 +783,32 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 		}
 
 		async function removeProduct(product: Product) {
-			if (!window.confirm(`¿Eliminar "${product.nombre}"? Esta acción no se puede deshacer.`)) return;
+			const confirmed = await confirmDestructive(`¿Eliminar “${product.nombre}”?`, 'Esta acción quitará el tejido del catálogo y no se puede deshacer.');
+			if (!confirmed) return;
+			const card = grid?.querySelector<HTMLElement>(`[data-product-id="${CSS.escape(product.id)}"]`);
+			const trigger = card?.querySelector<HTMLButtonElement>('.admin-controls button:last-child');
+			if (trigger) setButtonLoading(trigger, 'Eliminando...');
+			card?.setAttribute('aria-busy', 'true');
+			if (confirmationAccept) setButtonLoading(confirmationAccept, 'Eliminando...');
 			try {
 				await deleteProduct(product.id);
 				products = products.filter((item) => item.id !== product.id);
-				renderProducts();
-				setStatus('El tejido se eliminó correctamente.');
+				if (card) {
+					card.classList.add('is-removing');
+					await new Promise((resolve) => window.setTimeout(resolve, 220));
+					card.remove();
+				}
+				if (grid && !grid.querySelector('.product-card')) renderProducts();
+				setStatus('');
+				showToast('El tejido se eliminó correctamente.', 'success');
 			} catch (error) {
-				setStatus(error instanceof Error ? error.message : 'No se pudo eliminar el tejido.', true);
+				const message = error instanceof Error ? error.message : 'No se pudo eliminar el tejido.';
+				setStatus(message, true);
+				showToast(message, 'error');
+				if (trigger) setButtonLoading(trigger, null);
+				card?.removeAttribute('aria-busy');
+			} finally {
+				closeConfirmation();
 			}
 		}
 
@@ -657,16 +826,40 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 			setAdmin(false);
 			renderProducts();
 			setStatus('Has cerrado sesión. La vista de administración se ocultó.');
+			showToast('Has cerrado sesión correctamente.', 'success');
 		});
 		document.querySelectorAll<HTMLButtonElement>('[data-close-dialog]').forEach((button) => {
-			button.addEventListener('click', () => button.closest('dialog')?.close());
+			button.addEventListener('click', () => {
+				if (isUploading && button.closest('#upload-modal')) return;
+				button.closest('dialog')?.close();
+			});
+		});
+		confirmationModal?.querySelector('[data-confirm-cancel]')?.addEventListener('click', () => finishConfirmation(false));
+		confirmationAccept?.addEventListener('click', () => finishConfirmation(true));
+		confirmationModal?.addEventListener('cancel', (event) => {
+			event.preventDefault();
+			if (isConfirmingDestructive) return;
+			finishConfirmation(false);
+		});
+		confirmationModal?.addEventListener('click', (event) => {
+			if (event.target === confirmationModal && !isConfirmingDestructive) finishConfirmation(false);
 		});
 		detailModal?.addEventListener('click', (event) => { if (event.target === detailModal) detailModal.close(); });
 		detailModal?.addEventListener('close', () => { detailProductId = ''; });
+		uploadModal?.addEventListener('cancel', (event) => {
+			if (isUploading) event.preventDefault();
+		});
+		uploadModal?.addEventListener('click', (event) => {
+			if (isUploading && event.target === uploadModal) event.preventDefault();
+		});
 		document.querySelector('[data-slide-previous]')?.addEventListener('click', () => showSlide(activeSlide - 1));
 		document.querySelector('[data-slide-next]')?.addEventListener('click', () => showSlide(activeSlide + 1));
 		detailImage?.addEventListener('error', () => {
 			if (!detailImage.hasAttribute('src')) return;
+			if (detailImage.dataset.requestedSrc === detailImage.src && detailImageLoader) {
+				detailImageLoader.hidden = true;
+				detailImage.closest('.detail-stage')?.setAttribute('aria-busy', 'false');
+			}
 			const product = products.find((item) => item.id === detailProductId);
 			console.error(`[HiloBloom] No se pudo cargar la imagen principal del carrusel${product ? ` de ${product.nombre}` : ''}.`, {
 				productId: detailProductId,
@@ -692,7 +885,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 			const data = new FormData(editForm);
 			const message = editForm.querySelector<HTMLElement>('[data-form-message]');
 			const submit = editForm.querySelector<HTMLButtonElement>('button[type="submit"]');
-			if (submit) submit.disabled = true;
+			if (submit) setButtonLoading(submit, 'Guardando cambios...');
 			try {
 				const updated = await updateProduct(editingId, {
 					nombre: String(data.get('nombre')).trim(),
@@ -704,10 +897,13 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 				replaceProduct(updated);
 				editModal?.close();
 				setStatus('Los cambios se guardaron correctamente.');
+				showToast('El tejido se actualizó correctamente.', 'success');
 			} catch (error) {
-				if (message) message.textContent = error instanceof Error ? error.message : 'No se pudieron guardar los cambios.';
+				const text = error instanceof Error ? error.message : 'No se pudieron guardar los cambios.';
+				if (message) message.textContent = text;
+				showToast(text, 'error');
 			} finally {
-				if (submit) submit.disabled = false;
+				if (submit) setButtonLoading(submit, null);
 			}
 		});
 
@@ -723,18 +919,36 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 				return;
 			}
 			const submit = uploadForm.querySelector<HTMLButtonElement>('button[type="submit"]');
-			if (submit) submit.disabled = true;
+			const uploadCount = selectedUploadFiles.length;
+			isUploading = true;
+			uploadForm.setAttribute('aria-busy', 'true');
+			if (uploadProgress) uploadProgress.hidden = false;
+			const closeButton = uploadModal?.querySelector<HTMLButtonElement>('[data-close-dialog]');
+			if (closeButton) closeButton.disabled = true;
+			if (uploadFile) uploadFile.disabled = true;
+			if (submit) setButtonLoading(submit, `Subiendo ${uploadCount} imágenes...`);
+			uploadPreviewGrid?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => { button.disabled = true; });
+			existingImageGrid?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => { button.disabled = true; });
 			try {
 				const updated = await subirImagenesProducto(uploadingId, selectedUploadFiles);
 				replaceProduct(updated);
+				setFormMessage(uploadForm, `✓ ${uploadCount} ${uploadCount === 1 ? 'imagen subida' : 'imágenes subidas'} correctamente. La galería ya está actualizada.`);
 				selectedUploadFiles = [];
 				renderUploadPreviews();
-				uploadModal?.close();
-				setStatus('Las imágenes se agregaron correctamente.');
+				showToast(`${uploadCount} ${uploadCount === 1 ? 'imagen subida' : 'imágenes subidas'} correctamente.`, 'success');
 			} catch (error) {
-				setFormMessage(uploadForm, error instanceof Error ? error.message : 'No se pudo subir la imagen.', true);
+				const text = error instanceof Error ? error.message : 'No se pudo subir la imagen.';
+				setFormMessage(uploadForm, text, true);
+				showToast(text, 'error');
 			} finally {
-				if (submit) submit.disabled = false;
+				isUploading = false;
+				uploadForm.removeAttribute('aria-busy');
+				if (uploadProgress) uploadProgress.hidden = true;
+				if (closeButton) closeButton.disabled = false;
+				if (uploadFile) uploadFile.disabled = false;
+				if (submit) setButtonLoading(submit, null);
+				uploadPreviewGrid?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => { button.disabled = false; });
+				existingImageGrid?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => { button.disabled = false; });
 			}
 		});
 
@@ -748,19 +962,21 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 
 		async function initializeCatalog() {
 			setAdmin(Boolean(getToken()));
+			showQueuedToast();
 			const notice = window.sessionStorage.getItem('hilobloom_session_notice');
 			if (notice) {
-				setStatus(notice, true);
+				showToast(notice, 'error');
 				window.sessionStorage.removeItem('hilobloom_session_notice');
 			}
+			setStatus('');
+			renderSkeletons();
 			try {
 				[categories, products] = await Promise.all([getCategories(), getProducts()]);
 				renderCategories();
 				renderProducts();
-				if (!notice) setStatus(products.length ? '' : 'Pronto compartiremos nuevos tejidos. Vuelve a visitarnos.');
+				if (!products.length) setStatus('Pronto compartiremos nuevos tejidos. Vuelve a visitarnos.');
 			} catch (error) {
-				grid?.replaceChildren();
-				setStatus(error instanceof ApiError ? error.message : 'No pudimos conectar con el catálogo. Inténtalo nuevamente en un momento.', true);
+				renderCatalogError(error);
 			}
 		}
 		void initializeCatalog();
@@ -786,12 +1002,20 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 	.filter-button[aria-pressed="true"] { border-style: solid; background: #B5385A; color: white; }
 	.product-card { overflow: hidden; border: 1.5px dashed rgba(181,56,90,.25); border-radius: 1.5rem; background: #FFF9F5; box-shadow: 0 14px 36px rgba(62,50,50,.07); }
 	.product-image { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; background: #FCE4EC; }
+	.card-product-image { opacity: 0; transition: opacity 240ms ease-out, transform 300ms ease-out; }
+	.card-product-image.is-loaded { opacity: 1; }
+	.card-enter { opacity: 0; transform: translateY(9px); }
+	.card-entered { opacity: 1; transform: translateY(0); transition: opacity 240ms ease-out, transform 240ms ease-out; }
+	.product-card.is-removing { opacity: 0; transform: translateY(8px) scale(.985); transition: opacity 220ms ease, transform 220ms ease; }
 	.gallery-badge { position: absolute; top: .75rem; right: .75rem; z-index: 1; display: inline-flex; align-items: center; gap: .35rem; border: 1px dashed rgba(181,56,90,.28); border-radius: 9999px; background: rgba(255,249,245,.94); padding: .4rem .65rem; color: #8f304c; font-size: .7rem; font-weight: 900; box-shadow: 0 4px 14px rgba(62,50,50,.12); }
 	.gallery-badge svg { height: 15px; width: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 	.image-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(62,50,50,0); opacity: 0; transition: background 200ms, opacity 200ms; }
 	.product-image:hover .image-overlay, .product-image:focus-visible .image-overlay { background: rgba(62,50,50,.15); opacity: 1; }
 	.image-placeholder { display: grid; min-height: 100%; width: 100%; place-items: center; background: radial-gradient(circle at 30% 25%, #fff 0, #FCE4EC 45%, #D8BFD8 100%); padding: 2rem; color: #8f4961; text-align: center; font-family: "Playfair Display", Georgia, serif; font-size: 1.2rem; }
 	.catalog-skeleton { aspect-ratio: 1 / 1.38; border-radius: 1.5rem; background: linear-gradient(110deg, #FCE4EC 8%, #fff9f5 18%, #FCE4EC 33%); background-size: 200% 100%; animation: skeleton-shimmer 1.5s linear infinite; }
+	.catalog-empty, .catalog-error { display: grid; justify-items: center; gap: 1rem; border: 1.5px dashed rgba(181,56,90,.3); border-radius: 1.5rem; background: rgba(255,255,255,.82); padding: clamp(1.5rem, 5vw, 2.5rem); color: rgba(62,50,50,.8); text-align: center; }
+	.catalog-error { border-color: rgba(169,52,80,.5); background: #fff5f5; color: #76233a; }
+	.catalog-retry { min-height: 44px; }
 	.admin-add { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; border-radius: 9999px; background: #B5385A; padding: .75rem 1.1rem; color: white; font-weight: 900; box-shadow: 0 8px 24px rgba(181,56,90,.16); }
 	.admin-controls { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1rem; border-top: 1px dashed rgba(181,56,90,.2); padding-top: .8rem; }
 	.admin-controls button { border: 1px dashed rgba(181,56,90,.35); border-radius: 9999px; background: white; padding: .45rem .7rem; color: #8f304c; font-size: .75rem; font-weight: 900; }
@@ -813,7 +1037,10 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 	.detail-layout { display: grid; min-width: 0; align-items: center; gap: 1.5rem; padding-top: 1.5rem; }
 	.detail-layout > * { min-width: 0; }
 	.detail-stage { position: relative; display: grid; width: 100%; height: clamp(240px, 55vh, 560px); min-width: 0; place-items: center; overflow: hidden; border-radius: 1.25rem; background: #FCE4EC; }
-	.detail-stage > img { height: 100%; width: 100%; object-fit: contain; }
+	.detail-stage > img { height: 100%; width: 100%; object-fit: contain; opacity: 0; transition: opacity 240ms ease-out; }
+	.detail-stage > img.is-loaded { opacity: 1; }
+	.detail-image-loader { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: rgba(252,228,236,.58); color: #8f304c; }
+	.detail-image-loader[hidden] { display: none; }
 	.detail-stage .image-placeholder { position: absolute; inset: 0; }
 	.carousel-arrow { position: absolute; z-index: 1; top: 50%; display: grid; height: 42px; width: 42px; transform: translateY(-50%); place-items: center; border-radius: 9999px; background: rgba(255,255,255,.94); color: #B5385A; font-size: 1.8rem; font-weight: 900; box-shadow: 0 4px 18px rgba(62,50,50,.15); }
 	.detail-thumb { height: 62px; width: 62px; overflow: hidden; border: 2px solid transparent; border-radius: .75rem; }
@@ -828,11 +1055,19 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 	.form-message { min-height: 1.2rem; color: rgba(62,50,50,.7); font-size: .875rem; }
 	.image-manager-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: .65rem; }
 	.image-manager-item { position: relative; aspect-ratio: 1; overflow: hidden; border: 1px dashed rgba(181,56,90,.35); border-radius: .9rem; background: #FCE4EC; }
+	.image-manager-item.is-removing-image { opacity: .48; }
 	.image-manager-item img { height: 100%; width: 100%; object-fit: cover; }
 	.image-manager-remove { position: absolute; top: .3rem; right: .3rem; display: grid; height: 26px; width: 26px; place-items: center; border: 1px solid rgba(255,255,255,.85); border-radius: 9999px; background: rgba(181,56,90,.92); color: white; font-size: 1.15rem; line-height: 1; box-shadow: 0 2px 8px rgba(62,50,50,.18); }
 	.image-manager-remove:disabled { cursor: wait; opacity: .6; }
+	.confirmation-modal { max-width: min(94vw, 500px); }
+	.confirmation-content { padding: .5rem; }
+	.confirmation-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-top: 1.75rem; }
+	.confirmation-actions button { min-width: 8rem; }
+	.button-danger { display: inline-flex; min-height: 52px; align-items: center; justify-content: center; gap: .6rem; border: 1px solid #8e263e; border-radius: 9999px; background: #9e2f49; padding: .8rem 1.15rem; color: #fff; font-weight: 900; transition: background 160ms, opacity 160ms; }
+	.button-danger:hover { background: #7d2239; }
 	@keyframes skeleton-shimmer { to { background-position-x: -200%; } }
 	@keyframes whatsapp-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.055); } }
+	@media (prefers-reduced-motion: reduce) { .catalog-skeleton { animation: none; } }
 	@media (hover: hover) and (pointer: fine) {
 		.whatsapp-pill:hover { background: #962b49; }
 		.floating-whatsapp:hover { animation-play-state: paused; transform: scale(1.04); }

@@ -33,6 +33,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 
 	<script>
 		import { ApiError, clearSession, getToken, login, saveToken, watchTokenExpiry } from '../lib/api';
+		import { queueToast, setButtonLoading, showQueuedToast, showToast } from '../lib/toast';
 
 		const form = document.querySelector<HTMLFormElement>('#login-form');
 		const message = document.querySelector<HTMLElement>('#login-message');
@@ -49,10 +50,12 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 		}
 
 		const returnTo = destination();
+		showQueuedToast();
 		if (catalogLink) catalogLink.href = returnTo;
 		const expiredNotice = window.sessionStorage.getItem('hilobloom_session_notice');
 		if (expiredNotice && message) {
 			message.textContent = expiredNotice;
+			showToast(expiredNotice, 'error');
 			window.sessionStorage.removeItem('hilobloom_session_notice');
 		}
 
@@ -73,19 +76,22 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 			}
 
 			message.textContent = '';
-			submit.disabled = true;
-			submit.textContent = 'Validando...';
+			setButtonLoading(submit, 'Iniciando sesión...');
+			form.setAttribute('aria-busy', 'true');
 			try {
 				const result = await login(username, password);
 				saveToken(result.access_token);
+				queueToast('Sesión iniciada correctamente.', 'success');
 				window.location.assign(returnTo);
 			} catch (error) {
-				message.textContent = error instanceof ApiError && error.status === 401
+				const errorMessage = error instanceof ApiError && error.status === 401
 					? 'El usuario o la contraseña no son correctos. Revisa tus datos e inténtalo nuevamente.'
 					: error instanceof Error ? error.message : 'No pudimos iniciar sesión. Inténtalo nuevamente.';
+				message.textContent = errorMessage;
+				showToast(errorMessage, 'error');
 			} finally {
-				submit.disabled = false;
-				submit.textContent = 'Iniciar sesión';
+				setButtonLoading(submit, null);
+				form.removeAttribute('aria-busy');
 			}
 		});
 
@@ -94,6 +100,7 @@ const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_U
 			if (activeSession) activeSession.hidden = true;
 			if (form) form.hidden = false;
 			if (message) message.textContent = 'Has cerrado sesión.';
+			showToast('Has cerrado sesión correctamente.', 'success');
 		});
 
 		window.addEventListener('hilobloom:session-ended', () => {
